@@ -11,6 +11,13 @@
 #include "jetson.h"
 
 
+// SWD diagnostics. GPIO_IN uses only bits 0..29, so UINT32_MAX means unseen.
+volatile struct {
+    uint32_t acok_sample;
+    uint32_t shutdown_sample;
+    uint32_t shutdown_clear_mask;
+} jetson_boot_trace __scratch_x("boot_trace") = { UINT32_MAX, UINT32_MAX, 0 };
+
 static struct repeating_timer timer_power_en_fault = { 0 }; // must be static
 static unsigned int beeper_cnt = 0, recovery_cnt = 0;
 static bool power_en_fault_callback(struct repeating_timer *t)
@@ -43,11 +50,14 @@ static bool power_en_fault_callback(struct repeating_timer *t)
 	return true;
 }
 
-void power_enable(bool enable)
+static void power_enable(bool enable, volatile uint32_t *sample)
 {
 	DBG_PRINT("%d\n", enable);
 	if (enable) {
-		if (!gpio_get(SHUTDOWN_REQ)) { // fault
+		uint32_t inputs = gpio_get_all();
+		if (sample)
+			*sample = inputs;
+		if (!(inputs & (1u << SHUTDOWN_REQ))) { // fault
 			DBG_PRINT("SHUTDOWN_REQ low\n");
 			enable = 0;
 			if (timer_power_en_fault.alarm_id <= 0) {
@@ -164,8 +174,10 @@ void jetson_wait_5v(void)
 void jetson_auto_on(void)
 {
     DBG_PRINT("BMCU_ACOK=%d\n", gpio_get(BMCU_ACOK));
-    if (gpio_get(BMCU_ACOK)) {
-        power_enable(1);
+    uint32_t inputs = gpio_get_all();
+    jetson_boot_trace.acok_sample = inputs;
+    if (inputs & (1u << BMCU_ACOK)) {
+        power_enable(1, &jetson_boot_trace.shutdown_sample);
     }
 }
 
@@ -189,13 +201,13 @@ static bool power_btn_callback(struct repeating_timer *t)
     if (gpio_get(BMCU_POWER_EN)) {
         if (pwr_btn >= PWR_OFF_DELAY) {
             pwr_btn_pressed = 1;
-            power_enable(0);
+            power_enable(0, NULL);
         }
     }
     else {
         if (pwr_btn >= PWR_ON_DELAY) {
             pwr_btn_pressed = 1;
-            power_enable(1);
+            power_enable(1, NULL);
         }
     }
 
@@ -214,7 +226,8 @@ static void gpio_callback(uint gpio, uint32_t events)
 
 			if(0 == gpio_get(SHUTDOWN_REQ))
 			{
-				power_enable(0);
+				jetson_boot_trace.shutdown_clear_mask = 1u << BMCU_POWER_EN;
+				power_enable(0, NULL);
 				DBG_PRINT("SHUTDOWN_REQ\n");
 			}
 		}
