@@ -9,6 +9,8 @@
 #include "hardware/gpio.h"
 #include "jetson.h"
 #include "management.h"
+#include "hardware/structs/watchdog.h"
+#include "hardware/sync.h"
 
 int main()
 {
@@ -20,6 +22,9 @@ int main()
 
     jetson_init();
 	jetson_wait_5v();
+    // Trial protection ends before any call can assert POWER_EN.
+    hw_clear_bits(&watchdog_hw->ctrl, WATCHDOG_CTRL_ENABLE_BITS);
+    __dsb();
     jetson_auto_on();
     jetson_pwr_btn();
     management_init();

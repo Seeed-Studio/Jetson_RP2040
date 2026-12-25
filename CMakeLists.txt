@@ -1,42 +1,53 @@
 cmake_minimum_required(VERSION 3.12)
 include(pico_sdk_import.cmake)
-project($Jetson_RP2040)
-
-include_directories(${PROJECT_SOURCE_DIR}/inc)
-
+project(Jetson_RP2040 C CXX ASM)
 pico_sdk_init()
+find_package(Python3 REQUIRED COMPONENTS Interpreter)
+if(NOT EXISTS "${CMAKE_BINARY_DIR}/ota_key.h")
+    message(FATAL_ERROR "Use tools/build_ota.sh with an explicit signing key")
+endif()
+execute_process(COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/cmake/layout.py
+    ${PICO_SDK_PATH} ${CMAKE_BINARY_DIR} RESULT_VARIABLE rc)
+if(rc)
+    message(FATAL_ERROR "Unsupported SDK layout")
+endif()
 
-set(SRC_LIST main.c src/management.c src/transfer.c vendor/sha256.c src/jetson.c src/startup_clocks.c src/ram_entry.c)
-add_executable(Jetson_RP2040 ${SRC_LIST})
-target_include_directories(Jetson_RP2040 PRIVATE vendor)
-target_compile_options(Jetson_RP2040 PRIVATE -fstack-usage)
-
-# Run the application from SRAM and allow about 4 ms for the 12 MHz crystal.
-pico_set_binary_type(Jetson_RP2040 copy_to_ram)
-target_compile_definitions(Jetson_RP2040 PRIVATE PICO_XOSC_STARTUP_DELAY_MULTIPLIER=4)
-target_link_libraries(Jetson_RP2040 "-Wl,--wrap=clocks_init")
-
-# CRT0 supplies a weak runtime_init, so --wrap cannot redirect this call.
 set_source_files_properties("${PICO_SDK_PATH}/src/rp2_common/pico_runtime/runtime.c"
     PROPERTIES COMPILE_DEFINITIONS "runtime_init=j401_sdk_runtime_init")
-
-# Use the uncached, non-allocating RP2040 alias for startup copies.
-set(J401_LINKER_SCRIPT "${CMAKE_CURRENT_BINARY_DIR}/j401.ld")
-file(WRITE "${J401_LINKER_SCRIPT}"
-    "INCLUDE \"${PICO_SDK_PATH}/src/rp2_common/pico_standard_link/memmap_copy_to_ram.ld\"\n"
-    "__ram_text_source__ = LOADADDR(.text) + 0x03000000;\n"
-    "__etext = LOADADDR(.data) + 0x03000000;\n"
-    "__scratch_x_source__ = LOADADDR(.scratch_x) + 0x03000000;\n")
-pico_set_linker_script(Jetson_RP2040 "${J401_LINKER_SCRIPT}")
-
-target_link_libraries(Jetson_RP2040
-		pico_stdlib
-		hardware_adc
-        hardware_i2c
-	)
-
-add_definitions(-DPICO_DEFAULT_UART=1
-				-DPICO_DEFAULT_UART_RX_PIN=5
-				-DPICO_DEFAULT_UART_TX_PIN=4)
-
-pico_add_extra_outputs(Jetson_RP2040)
+set(common src/ram_entry.c src/storage.c src/metadata.c src/image.c vendor/sha256.c
+    vendor/monocypher/monocypher.c vendor/monocypher/monocypher-ed25519.c)
+set(power main.c src/jetson.c src/management.c src/transfer.c src/ota.c src/inherit_clocks.c)
+function(firmware name layout build)
+    if(layout STREQUAL "bootloader")
+        add_executable(${name} ${common} src/bootloader.c src/startup_clocks.c)
+        pico_set_binary_type(${name} copy_to_ram)
+        target_compile_definitions(${name} PRIVATE BOOT_STAGE=1 PICO_TIME_DEFAULT_ALARM_POOL_DISABLED=1)
+    else()
+        add_executable(${name} ${common} ${power})
+        pico_set_binary_type(${name} no_flash)
+        target_link_libraries(${name} hardware_adc hardware_i2c)
+        target_compile_definitions(${name} PRIVATE OTA_APP=1 BUILD_ID=${build})
+        if(layout STREQUAL "recovery")
+            target_compile_definitions(${name} PRIVATE RECOVERY_IMAGE=1)
+        endif()
+    endif()
+    target_include_directories(${name} PRIVATE inc vendor vendor/monocypher ${CMAKE_BINARY_DIR})
+    target_compile_options(${name} PRIVATE -Os -fstack-usage)
+    target_compile_definitions(${name} PRIVATE PICO_FLASH_SIZE_BYTES=524288
+        PICO_DEFAULT_UART=1 PICO_DEFAULT_UART_RX_PIN=5 PICO_DEFAULT_UART_TX_PIN=4
+        PICO_XOSC_STARTUP_DELAY_MULTIPLIER=4)
+    target_link_libraries(${name} pico_stdlib "-Wl,--wrap=clocks_init")
+    pico_set_linker_script(${name} "${CMAKE_BINARY_DIR}/${layout}.ld")
+    pico_add_bin_output(${name})
+    pico_add_map_output(${name})
+endfunction()
+firmware(bootloader bootloader 0)
+firmware(recovery recovery 1)
+set(OTA_BUILD 5 CACHE STRING "Additional signed application build")
+if(NOT OTA_BUILD MATCHES "^[1-9][0-9]*$" OR OTA_BUILD LESS 5 OR OTA_BUILD GREATER 2147483647)
+    message(FATAL_ERROR "OTA_BUILD must be 5..2147483647")
+endif()
+firmware(app${OTA_BUILD} app ${OTA_BUILD})
+foreach(i 1 2 3 4)
+    firmware(app${i} app ${i})
+endforeach()

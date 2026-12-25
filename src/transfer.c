@@ -1,4 +1,7 @@
 #include "transfer.h"
+#ifdef OTA_APP
+#include "ota.h"
+#endif
 #include "crypto_hash_sha256.h"
 #include <string.h>
 
@@ -37,6 +40,10 @@ static int accept(const uint8_t *p, unsigned len, uint64_t now) {
   if (crc16(p, len - 2) != le(p + len - 2, 2))
     return CRC;
   if (*p == 0x10) {
+#ifdef OTA_APP
+    if (p[1] >= 0x11 && p[1] <= 0x17)
+      return ota_command(p, len);
+#endif
     switch (p[1]) {
     case 1: {
       if (len != 8)
@@ -84,6 +91,9 @@ static int accept(const uint8_t *p, unsigned len, uint64_t now) {
   unsigned n = p[7], remaining = transfer.total - transfer.received;
   if (n > remaining || (n < 16 && n != remaining))
     return LENGTH;
+#ifdef OTA_APP
+  ota_buffer(transfer.received, p + 8, n);
+#endif
   crypto_hash_sha256_update(&hash, p + 8, n);
   transfer.received += n;
   transfer.progress = 100 * transfer.received / transfer.total;

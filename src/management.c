@@ -5,8 +5,10 @@
 #include "hardware/structs/watchdog.h"
 #include "hardware/sync.h"
 #include "jetson.h"
+#include "ota.h"
 #include "pico/time.h"
 #include "transfer.h"
+static uint8_t ota_status[96];
 #include <string.h>
 
 // Single core: IRQ publishes one bounded request, foreground owns the hash.
@@ -17,7 +19,7 @@ static transfer_status published;
 static uint8_t completed;
 
 #define EVT(x) I2C_IC_INTR_STAT_R_##x##_BITS
-static uint8_t frame[FRAME_MAX], image[64], used, cursor;
+static uint8_t frame[FRAME_MAX], image[160], used, cursor;
 static bool reading;
 static uint16_t errors;
 static void fault(void) {
@@ -52,7 +54,8 @@ static void snapshot(void) {
              ((pins >> SHUTDOWN_REQ & 1) << 4) |
              ((pins >> BMCU_PWR_BTN & 1) << 5);
   image[6] = watchdog_hw->reason & 3;
-  image[7] = 7;
+  image[7] = 15;
+  memcpy(image + 64, ota_status, 96);
   uint32_t seconds = time_us_64() / 1000000;
   memcpy(image + 8, &seconds, 4);
   memcpy(image + 12, &errors, 2);
@@ -127,6 +130,8 @@ static void service(void) {
   }
 }
 void management_init(void) {
+  ota_init();
+  ota_publish(ota_status);
   i2c_init(i2c0, 400000);
   i2c_set_slave_mode(i2c0, true, 0x42);
   i2c_hw_t *hw = i2c0_hw;
@@ -153,6 +158,7 @@ void management_poll(void) {
     return;
   irq_set_enabled(I2C0_IRQ, false);
   published = transfer;
+  ota_publish(ota_status);
   if (transfer.error)
     fault();
   if (n) {
