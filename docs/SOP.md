@@ -1,5 +1,7 @@
 # J401 RP2040 固件安装与升级
 
+[English](SOP_EN.md) | 简体中文
+
 适用于 reServer Industrial J401 v11，RP2040 配备 512 KiB Flash。操作前核对载板版本，保存工作并安排维护窗口。
 
 |当前设备|选择文件|操作|
@@ -19,7 +21,7 @@
 
 ## 2. 在 Jetson 查询设备
 
-使用发布方提供的工具目录，或从 V1.6 源码进入 `tools/`。保留 `rp2040-ctl`、`rp2040_ctl.py` 和 `ota_package.py`。需要 Python 3 和 python3-cryptography。以下命令在工具目录执行，缺少设备权限时使用 sudo。
+使用发布方提供的工具目录，或将 [tools/](../tools/) 整个目录复制到 Jetson，保留符号链接和执行权限。需要 Python 3 和 python3-cryptography。以下命令在工具目录执行，缺少设备权限时使用 sudo。
 
 ```bash
 ./rp2040-ctl version
