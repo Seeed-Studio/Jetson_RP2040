@@ -187,6 +187,8 @@ def assemble(out, key, build=5):
         "ota_public.bin": raw,
         f"{PREFIX}_factory.bin": flash,
         f"{PREFIX}_factory.uf2": uf2(flash),
+        # Release images start on the selected build, not the A1 test fixture.
+        f"{PREFIX}.uf2": uf2(factory(boot, rec, signed[build], raw)),
         f"{PREFIX}_bootloader.bin": boot,
         f"{PREFIX}_recovery.bin": recovery,
         f"{PREFIX}_app.bin": app[build],
