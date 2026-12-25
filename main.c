@@ -8,6 +8,7 @@
 #include "pico/stdlib.h"
 #include "hardware/gpio.h"
 #include "jetson.h"
+#include "management.h"
 
 int main()
 {
@@ -21,8 +22,10 @@ int main()
 	jetson_wait_5v();
     jetson_auto_on();
     jetson_pwr_btn();
+    management_init();
 
     for (;;) {
+        management_poll();
 #if 0
         gpio_put(TEST_POINT, 1);
         for(int i = 0; i < 500; i++);

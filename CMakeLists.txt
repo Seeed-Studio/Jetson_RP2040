@@ -6,7 +6,7 @@ include_directories(${PROJECT_SOURCE_DIR}/inc)
 
 pico_sdk_init()
 
-set(SRC_LIST main.c src/jetson.c src/startup_clocks.c src/ram_entry.c)
+set(SRC_LIST main.c src/management.c src/jetson.c src/startup_clocks.c src/ram_entry.c)
 add_executable(Jetson_RP2040 ${SRC_LIST})
 
 # Run the application from SRAM and allow about 4 ms for the 12 MHz crystal.
@@ -30,6 +30,7 @@ pico_set_linker_script(Jetson_RP2040 "${J401_LINKER_SCRIPT}")
 target_link_libraries(Jetson_RP2040
 		pico_stdlib
 		hardware_adc
+        hardware_i2c
 	)
 
 add_definitions(-DPICO_DEFAULT_UART=1
