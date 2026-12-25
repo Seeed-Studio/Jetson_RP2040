@@ -19,7 +19,7 @@
 
 ## 2. 在 Jetson 查询设备
 
-使用发布方提供的工具目录，或从 V1.6 源码进入 `tools/`。保留 `rp2040-ctl`、`rp2040_ctl.py`、`ota_client.py` 和 `ota_package.py`。需要 Python 3 和 python3-cryptography。以下命令在工具目录执行，缺少设备权限时使用 sudo。
+使用发布方提供的工具目录，或从 V1.6 源码进入 `tools/`。保留 `rp2040-ctl`、`rp2040_ctl.py` 和 `ota_package.py`。需要 Python 3 和 python3-cryptography。以下命令在工具目录执行，缺少设备权限时使用 sudo。
 
 ```bash
 ./rp2040-ctl version
@@ -69,7 +69,6 @@
 ```bash
 export PICO_SDK_PATH=/path/to/pico-sdk
 tools/build_ota.sh /secure/path/signing.pem build-ota 6
-python3 -B tests/verify_delivery.py build-ota
 (cd build-ota && sha256sum -c SHA256SUMS)
 ```
 

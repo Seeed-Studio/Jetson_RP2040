@@ -2,8 +2,7 @@
 #include "hardware/gpio.h"
 #include "hardware/structs/watchdog.h"
 #include "jetson.h"
-#include "storage.h"
-#include "transfer.h"
+#include "management.h"
 #include <string.h>
 
 enum { NORMAL, TRIAL, RECOVERY, DEFERRED };

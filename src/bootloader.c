@@ -4,7 +4,7 @@
 #include "hardware/timer.h"
 #include "hardware/watchdog.h"
 #include "jetson.h"
-#include "storage.h"
+#include "ota.h"
 #include <string.h>
 
 static bool load_slot(unsigned slot, uint32_t build) {

@@ -6,7 +6,7 @@ find_package(Python3 REQUIRED COMPONENTS Interpreter)
 if(NOT EXISTS "${CMAKE_BINARY_DIR}/ota_key.h")
     message(FATAL_ERROR "Use tools/build_ota.sh with an explicit signing key")
 endif()
-execute_process(COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/cmake/layout.py
+execute_process(COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tools/layout.py
     ${PICO_SDK_PATH} ${CMAKE_BINARY_DIR} RESULT_VARIABLE rc)
 if(rc)
     message(FATAL_ERROR "Unsupported SDK layout")

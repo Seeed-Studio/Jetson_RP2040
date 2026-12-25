@@ -7,7 +7,6 @@
 #include "jetson.h"
 #include "ota.h"
 #include "pico/time.h"
-#include "transfer.h"
 static uint8_t ota_status[96];
 #include <string.h>
 

@@ -1,4 +1,4 @@
-#include "image.h"
+#include "ota.h"
 #include "../vendor/crypto_hash_sha256.h"
 #include "../vendor/monocypher/monocypher-ed25519.h"
 #include "jetson.h"
