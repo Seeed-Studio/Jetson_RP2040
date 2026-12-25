@@ -6,8 +6,10 @@ include_directories(${PROJECT_SOURCE_DIR}/inc)
 
 pico_sdk_init()
 
-set(SRC_LIST main.c src/management.c src/jetson.c src/startup_clocks.c src/ram_entry.c)
+set(SRC_LIST main.c src/management.c src/transfer.c vendor/sha256.c src/jetson.c src/startup_clocks.c src/ram_entry.c)
 add_executable(Jetson_RP2040 ${SRC_LIST})
+target_include_directories(Jetson_RP2040 PRIVATE vendor)
+target_compile_options(Jetson_RP2040 PRIVATE -fstack-usage)
 
 # Run the application from SRAM and allow about 4 ms for the 12 MHz crystal.
 pico_set_binary_type(Jetson_RP2040 copy_to_ram)
