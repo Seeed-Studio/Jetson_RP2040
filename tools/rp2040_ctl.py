@@ -28,6 +28,37 @@ def identify(data):
         raise ValueError("Unexpected identity/protocol " + data.hex())
 
 
+def uf2_payload(raw):
+    """Accept only contiguous RP2040 flash images emitted by this project."""
+    count, remainder = divmod(len(raw), 512)
+    if remainder or not 1 <= count <= 2048:
+        raise ValueError("Invalid UF2 length for 512 KiB flash")
+    payload = bytearray()
+    for i in range(count):
+        block = raw[i * 512 : (i + 1) * 512]
+        expected = (
+            0x0A324655, 0x9E5D5157, 0x2000, 0x10000000 + 256 * i,
+            256, i, count, 0xE48BFF56,
+        )
+        if (struct.unpack_from("<8I", block) != expected
+                or struct.unpack_from("<I", block, 508)[0] != 0x0AB16F30):
+            raise ValueError(f"Invalid RP2040 UF2 block {i}")
+        payload.extend(block[32:288])
+    # UF2 does not encode the unpadded BIN length. Preserve the full last page.
+    return bytes(payload)
+
+
+def load_payload(path):
+    uf2 = path.lower().endswith(".uf2")
+    with open(path, "rb") as f:
+        raw = f.read((1048576 if uf2 else 524288) + 1)
+    if uf2:
+        return uf2_payload(raw)
+    if not 1 <= len(raw) <= 524288:
+        raise ValueError("Size outside 1..524288")
+    return raw
+
+
 class Device:
     def __init__(self, bus=0, addr=0x42):
         if not 8 <= addr < 120 or bus < 0:
@@ -84,8 +115,11 @@ class Device:
         raise TimeoutError("No command acknowledgement")
 
     def begin(self, n):
-        if not self.status()[7] & 4:
+        status = self.status()
+        if not status[7] & 4:
             raise ValueError("No transfer capability")
+        if status[17] not in (0, 2, 3):
+            raise ValueError("Transfer active or busy; wait for completion or expiry")
         return self.send(crc(struct.pack("<BBI", 16, 1, n)))
 
     def transfer(self, data):
@@ -161,6 +195,7 @@ def main():
     if (a.command == "transfer-test") != bool(a.file):
         p.error("transfer-test requires one binary file")
     try:
+        payload = load_payload(a.file) if a.file else None
         d = Device(a.bus, a.addr)
         while True:
             data = decode(d.status())
@@ -168,8 +203,9 @@ def main():
             if key in data:
                 data = {key: data[key]}
             if a.file:
-                with open(a.file, "rb") as f:
-                    data = d.transfer(f.read(524289))
+                data = d.transfer(payload)
+                data["mode"] = "SRAM only"
+                data["format"] = "uf2-pages" if a.file.lower().endswith(".uf2") else "raw"
             print(
                 (
                     json.dumps(data)
