@@ -6,7 +6,7 @@ RP2040 power-management firmware for the **Seeed reServer Industrial J401**. V1.
 
 - **Firmware:** [GitHub Releases](https://github.com/Seeed-Studio/Jetson_RP2040/releases)
 - **Installation and update guide:** [English](docs/SOP_EN.md) · [简体中文](docs/SOP.md)
-- **Source:** [V1.6 OTA branch](https://github.com/Seeed-Studio/Jetson_RP2040/tree/feature/v1.6-i2c-ota)
+- **Source:** [V1.6 OTA branch](https://github.com/Seeed-Studio/Jetson_RP2040/tree/master)
 
 ## Choose the right firmware operation
 
